@@ -1,0 +1,8 @@
+data/raw/
+data/processed/*.parquet
+results/models/
+results_pilot/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+results/attacks/

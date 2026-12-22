@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phishbench"
+version = "0.1.0"
+description = "PhishBench-SLM: classical ML vs small language models for phishing email detection"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy", "pandas", "pyarrow", "scikit-learn>=1.6", "scipy", "statsmodels",
+  "xgboost", "datasketch", "langdetect", "joblib",
+]
+
+[project.optional-dependencies]
+slm = ["torch", "transformers>=4.40", "peft>=0.10", "accelerate"]
+explain = ["shap", "lime", "nltk"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
