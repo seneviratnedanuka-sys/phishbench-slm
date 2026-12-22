@@ -1,0 +1,68 @@
+{
+  "seed": 42,
+  "curated_excluded": [
+    "Nigerian_Fraud",
+    "Nazario"
+  ],
+  "curated_raw_by_source": {
+    "TREC_07": 53757,
+    "CEAS_08": 39154,
+    "Nigerian_5": 6331,
+    "SpamAssasin": 5809,
+    "Nazario_5": 3065,
+    "Ling": 2859
+  },
+  "curated_cleaning": {
+    "input": 110975,
+    "after_min_length": 110974,
+    "dropped_label_conflicts": 54,
+    "after_exact_dedup": 101098,
+    "dropped_non_english": 344,
+    "dropped_near_duplicates": 4890,
+    "dropped_phishfuzzer_seed_overlap": 1945
+  },
+  "phishfuzzer_cleaning": {
+    "input": 12936,
+    "after_min_length": 12936,
+    "dropped_label_conflicts": 0,
+    "after_exact_dedup": 12936
+  },
+  "splits": {
+    "train": {
+      "rows": 65743,
+      "phishing": 32726,
+      "legitimate": 33017,
+      "sha256": "f3c02b2d54075271b7580e0726a7fdf802fb48e0a1549728fd1f14e6ac1f55df"
+    },
+    "val": {
+      "rows": 9392,
+      "phishing": 4675,
+      "legitimate": 4717,
+      "sha256": "f0e2723e60f4d036372e917216d72fdf153fef5c58e9d21783ef304ae054d443"
+    },
+    "test_id": {
+      "rows": 18784,
+      "phishing": 9350,
+      "legitimate": 9434,
+      "sha256": "2c0334d721a470e8e1ebb3c49f7a00ac64cf4cfd1fd2176f2b014250c56e3ef2"
+    },
+    "test_llm": {
+      "rows": 6468,
+      "phishing": 3084,
+      "legitimate": 3384,
+      "sha256": "ab2ca7ab69a340add356af6f9a9c87e4a4b6aeafdf4acbeafeb91050275db174"
+    },
+    "test_seed": {
+      "rows": 1076,
+      "phishing": 512,
+      "legitimate": 564,
+      "sha256": "044a5c5d11fb4ca30356ee7a5ea660e7260cefda49141be6a6dba685774db176"
+    },
+    "aug_pool": {
+      "rows": 6468,
+      "phishing": 3348,
+      "legitimate": 3120,
+      "sha256": "003db9befb57a265a0946da5a054d0d029def1ef7ff17d9583bfb3b675718e75"
+    }
+  }
+}
