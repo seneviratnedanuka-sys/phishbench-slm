@@ -1,0 +1,13 @@
+hypothesis,comparison,test,seeds,mean_estimate,decision,rule
+H1,distilbert vs svm,test_id,3,0.0039008690718216332,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H2,distilbert vs svm,test_id -> test_llm,3,0.09060892745259874,do not reject H0,CI entirely below 0 in every seed
+H2,distilbert vs svm,test_seed -> test_llm (matched),3,0.07854467277345434,do not reject H0,CI entirely below 0 in every seed
+H3,distilbert vs svm,deepwordbug,1,0.08167980762939214,do not reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H3,distilbert vs svm,pwws,1,-0.2810966433291893,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H3,distilbert vs svm,textbugger,1,-0.16809526925341883,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,distilbert: augmented vs base,test_llm,3,0.09954604409857326,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,lr: augmented vs base,test_llm,3,0.0025940337224383825,do not reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,nb: augmented vs base,test_llm,3,0.12710765239948119,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,qwen: augmented vs base,test_llm,1,0.07587548638132291,reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,svm: augmented vs base,test_llm,3,0.006160830090791158,do not reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"
+H4,xgb: augmented vs base,test_llm,3,0.007241677475140484,do not reject H0,"Holm p < 0.05 in every seed, in the hypothesised direction"

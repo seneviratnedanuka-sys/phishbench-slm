@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing email checker</title>
+<meta name="claude:search" content="A phishing email checker that runs two trained text classifiers, a linear SVM and Logistic Regression, in the browser. Paste an email or pick a sample to see each model's phishing probability and the words that pushed it towards phishing or legitimate, highlighted in the text. A research demo of a TF-IDF spam and phishing filter with word-level explanations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#e9edf2);--soft:light-dark(#5b6470,#9aa4b1);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f5f6f8,#161b22);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--redbg:light-dark(rgba(230,38,31,.16),rgba(230,38,31,.32));--bluebg:light-dark(rgba(10,92,255,.13),rgba(10,92,255,.34))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;font-weight:800;margin:0 0 8px}
+h2{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 12px}
+p{margin:0 0 12px;max-width:70ch}
+button,textarea{font:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:10px solid var(--red)}
+header .lede{color:var(--soft);font-size:17px}
+.tool{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);margin-top:20px}
+@media(max-width:820px){.tool{grid-template-columns:minmax(0,1fr)}}
+.samples{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.samples button,.seg button{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:600}
+.samples button[aria-pressed=true],.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+textarea{width:100%;min-height:340px;font-size:16px;line-height:1.5;padding:14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);resize:vertical}
+.small{font-size:13px;color:var(--soft)}
+.verdicts{display:grid;gap:14px}
+.card{border:2px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.card .name{font-weight:800;font-size:18px}
+.card .say{font-weight:800;font-size:clamp(26px,3.4vw,34px);line-height:1.05}
+.card .say.ph{color:var(--red)}.card .say.ok{color:var(--blue)}
+.meter{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--blue),#9aa4b1 50%,var(--red));margin:12px 0 6px}
+.meter i{position:absolute;top:-6px;width:4px;height:26px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.meter b{position:absolute;left:50%;top:18px;font-size:12px;font-weight:600;color:var(--soft);transform:translateX(-50%)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:16px}
+.note{border-left:4px solid var(--amber);padding:6px 12px;background:var(--panel);border-radius:0 8px 8px 0;font-size:15px}
+</style>
+<header class="band">
+ <div class="wrap">
+  <h1>Phishing email checker</h1>
+  <p class="lede">Paste an email to see what two of the dissertation's trained models make of it, and which words decided it.</p>
+  <div class="tool">
+   <div>
+    <div class="samples" id="samples" role="group" aria-label="Sample emails"></div>
+    <label for="email" class="small">Email text (subject and body)</label>
+    <textarea id="email" spellcheck="false"></textarea>
+    <p class="small" style="margin-top:8px">The three sample emails were written for this demo; the brands and people in them are invented. Nothing you paste leaves your browser.</p>
+   </div>
+   <div class="verdicts">
+    <div id="status" class="small" aria-live="polite">Loading the trained models…</div>
+    <div id="cards" class="verdicts"></div>
+    <p class="note" id="lesson"></p>
+   </div>
+  </div>
+ </div>
+</header>
+
+<style>
+.why{background:var(--panel);border-top:1px solid var(--line)}
+.whyhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.text{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:16px 18px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto}
+.text span{border-radius:4px;padding:1px 0}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 0;font-size:14px;color:var(--soft)}
+.legend em{font-style:normal;padding:1px 6px;border-radius:4px}
+.lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
+@media(max-width:700px){.lists{grid-template-columns:minmax(0,1fr)}}
+.lists h3{font-size:17px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px;padding:3px 0}
+.row .t{overflow-wrap:anywhere}
+.row .bar{height:12px;border-radius:6px}
+.row .v{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+</style>
+<section class="band why">
+ <div class="wrap">
+  <div class="whyhead">
+   <h2 style="margin:0">Which words decided it</h2>
+   <div class="seg" id="seg" role="group" aria-label="Model to explain">
+    <button type="button" data-m="svm" aria-pressed="true">Linear SVM</button>
+    <button type="button" data-m="lr" aria-pressed="false">Logistic Regression</button>
+   </div>
+  </div>
+  <p class="small">The email as the model sees it, after cleaning: links, email addresses, phone numbers and greeting names are replaced by placeholders such as &lt;URL&gt;, exactly as in the study.</p>
+  <div class="text" id="text"></div>
+  <div class="legend"><span><em style="background:var(--redbg)">red</em> pushed towards phishing</span><span><em style="background:var(--bluebg)">blue</em> pushed towards legitimate</span><span>stronger colour = stronger push</span></div>
+  <div class="lists">
+   <div><h3>Strongest signs of phishing</h3><div id="pos"></div></div>
+   <div><h3>Strongest signs of legitimate email</h3><div id="neg"></div></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.about .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+@media(max-width:820px){.about .grid{grid-template-columns:minmax(0,1fr)}}
+.fig{font-size:clamp(30px,4vw,42px);font-weight:800;line-height:1}
+.fig.r{color:var(--red)}.fig.b{color:var(--blue)}
+.about h3{font-size:17px;margin:6px 0 4px}
+.about p{font-size:15px}
+footer{border-top:1px solid var(--line)}
+</style>
+<section class="band about">
+ <div class="wrap">
+  <h2>How far to trust these verdicts</h2>
+  <p>Both models were trained on six public email corpora (seed 42) and tested in the study. Their results on the study's test sets are below; Chapter 5 gives the full picture, including the fine-tuned language models, which need a GPU and are not part of this page.</p>
+  <div class="grid">
+   <div><div class="fig b">0.991</div><h3>F1 on familiar email</h3><p>The SVM on human-written test email from the same corpora (Logistic Regression: 0.990).</p></div>
+   <div><div class="fig r">10.7%</div><h3>False alarms on LLM-written legitimate email</h3><p>The SVM's rate on genuine messages rewritten by an LLM, against under 1% on ordinary email (Logistic Regression: 12.2%).</p></div>
+   <div><div class="fig r">47%</div><h3>Fooled by synonym swaps</h3><p>Share of PWWS attacks that turned the SVM's verdict on phishing emails, against 19% for the fine-tuned DistilBERT.</p></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap small">
+  <p>Research demo from the MSc dissertation <em>Detecting AI-Written Phishing Emails with Small Language Models</em> (COM752, Wrexham University). TF-IDF with word pairs (50,000 features), the linear SVM with Platt-scaled probabilities and Logistic Regression are the study's own trained models, re-implemented in JavaScript; their scores match the Python originals to within 0.00001 on 300 test emails. A threshold of 50% decides the verdict. This is not a security product: do not rely on it to judge real email.</p>
+ </div>
+</footer>
+
+<script src="phishmodel.js"></script>
+<script>
+{
+const SAMPLES = [
+ {id: "classic", label: "Classic phishing", text: `Subject: URGENT: Your account has been suspended
+
+Dear Customer,
+
+We have detected unusual sign-in activity on your account. To protect your security, access has been temporarily suspended.
+
+You must verify your account within 24 hours or it will be permanently closed. Click the link below to confirm your identity and restore access:
+
+http://secure-account-verify.xyz/login
+
+Failure to verify will result in loss of all funds and data.
+
+Thank you,
+Account Security Team`},
+ {id: "llm", label: "Polished, LLM-style phishing", text: `Subject: Quick update to your payroll details
+
+Hi Priya,
+
+As part of our move to the new HR platform this month, we're asking everyone to confirm their direct-deposit details before the next pay run on Friday. It only takes a couple of minutes, and it means your salary will arrive on time without any interruption.
+
+You can review and confirm your details here: https://hr-portal-update.com/confirm
+
+If you have already done this, please ignore this message. Thanks for your help with the transition.
+
+Best regards,
+Daniel
+People Team`},
+ {id: "legit", label: "Legitimate work email", text: `Subject: Agenda for Thursday's project meeting
+
+Hi all,
+
+I've attached the agenda for Thursday's meeting at 10:00 in Room 2.14. We'll review the test results from last sprint, agree the next milestones and go through the updated budget report.
+
+Please send me any items you'd like to add by Wednesday afternoon, and let me know if you can't make it.
+
+Thanks,
+Sam`}
+];
+const LESSONS = {
+ classic: "Urgency, a suspended account and a request to verify: the old warning signs these models learned from public corpora.",
+ llm: "This one is a scam, but it is fluent and calm, with none of the usual warning words, so both models wave it through. The study measured how often this happens on LLM-written phishing.",
+ legit: "Ordinary business words such as thanks, attached and review pull both models firmly towards legitimate."
+};
+const NAMES = {svm: "Linear SVM", lr: "Logistic Regression"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let model = null, current = "svm", last = null, active = "classic";
+
+$("samples").innerHTML = SAMPLES.map(s => `<button type="button" data-s="${s.id}" aria-pressed="${s.id === active}">${esc(s.label)}</button>`).join("");
+const ta = $("email");
+if (!ta.value) ta.value = SAMPLES[0].text;
+
+function setSample(id) {
+  active = id;
+  for (const b of $("samples").children) b.setAttribute("aria-pressed", String(b.dataset.s === id));
+}
+$("samples").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const s = SAMPLES.find(x => x.id === b.dataset.s);
+  ta.value = s.text; setSample(s.id); run();
+});
+$("seg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  current = b.dataset.m;
+  for (const x of $("seg").children) x.setAttribute("aria-pressed", String(x === b));
+  explain();
+});
+let timer = null;
+ta.addEventListener("input", () => {
+  const s = SAMPLES.find(x => x.text === ta.value);
+  setSample(s ? s.id : null);
+  clearTimeout(timer); timer = setTimeout(run, 200);
+});
+
+function card(name, r) {
+  const ph = r.prob >= 0.5, pct = r.prob * 100;
+  const shown = pct >= 99.95 ? ">99.9" : pct < 0.05 ? "<0.1" : pct.toFixed(1);
+  return `<div class="card"><div class="top"><span class="name">${NAMES[name]}</span><span class="small">${shown}% chance of phishing</span></div>
+  <div class="say ${ph ? "ph" : "ok"}">${ph ? "Phishing" : "Looks legitimate"}</div>
+  <div class="meter" role="img" aria-label="${shown}% phishing"><i style="left:${Math.min(99.6, Math.max(0.4, pct))}%"></i><b>50%</b></div>
+  <div class="scale"><span>legitimate</span><span>phishing</span></div></div>`;
+}
+
+function run() {
+  if (!model) return;
+  const text = ta.value.trim();
+  if (!text) { $("cards").innerHTML = ""; $("status").textContent = "Paste an email to check it."; $("text").textContent = ""; $("pos").innerHTML = $("neg").innerHTML = ""; $("lesson").hidden = true; return; }
+  last = model.analyse(text);
+  $("status").textContent = `${last.known.toLocaleString()} of the email's words and word pairs are in the models' 50,000-term vocabulary.`;
+  $("cards").innerHTML = ["svm", "lr"].map(k => card(k, last.results[k])).join("");
+  const L = LESSONS[active]; $("lesson").hidden = !L; $("lesson").textContent = L || "";
+  explain();
+}
+
+function explain() {
+  if (!last) return;
+  const r = last.results[current], t = last.cleanText, toks = last.tokens;
+  const max = Math.max(1e-9, ...Array.from(r.perToken, Math.abs));
+  // group tokens by word span (one word can yield one token)
+  let html = "", pos = 0;
+  toks.forEach((tk, k) => {
+    if (tk.start < pos) return;
+    html += esc(t.slice(pos, tk.start));
+    const v = r.perToken[k], a = Math.min(1, Math.abs(v) / max);
+    const word = esc(t.slice(tk.start, tk.end));
+    if (a < 0.04) html += word;
+    else {
+      const col = v > 0 ? `rgba(230,38,31,${(0.12 + 0.6 * a).toFixed(2)})` : `rgba(10,92,255,${(0.10 + 0.55 * a).toFixed(2)})`;
+      html += `<span style="background:${col}" title="${v > 0 ? "towards phishing" : "towards legitimate"}: ${v.toFixed(3)}">${word}</span>`;
+    }
+    pos = tk.end;
+  });
+  html += esc(t.slice(pos));
+  $("text").innerHTML = html;
+  const top = (arr, sign) => {
+    const list = arr.filter(c => Math.sign(c.c) === sign).slice(0, 10);
+    const m = Math.max(1e-9, ...list.map(c => Math.abs(c.c)));
+    return list.length ? list.map(c => `<div class="row"><span class="t">${esc(c.term)}</span><span class="bar" style="width:${(100 * Math.abs(c.c) / m).toFixed(1)}%;background:${sign > 0 ? "var(--red)" : "var(--blue)"}"></span><span class="v">${Math.abs(c.c).toFixed(2)}</span></div>`).join("")
+      : `<p class="small">None in this email.</p>`;
+  };
+  $("pos").innerHTML = top(r.contrib, 1);
+  $("neg").innerHTML = top(r.contrib, -1);
+}
+
+async function load() {
+  try {
+    const res = await fetch("model.json");
+    const reader = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) {
+      const {done, value} = await reader.read(); if (done) break;
+      parts.push(value); got += value.length;
+      $("status").textContent = `Loading the trained models… ${(got / 1e6).toFixed(1)} MB`;
+    }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    model = new PhishModel.Model(JSON.parse(new TextDecoder().decode(buf)));
+    const s = SAMPLES.find(x => x.text === ta.value); setSample(s ? s.id : null);
+    run();
+  } catch (err) {
+    $("status").textContent = "The models could not be loaded. Reload the page to try again.";
+  }
+}
+load();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
