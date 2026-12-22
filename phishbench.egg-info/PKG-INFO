@@ -1,0 +1,26 @@
+Metadata-Version: 2.4
+Name: phishbench
+Version: 0.1.0
+Summary: PhishBench-SLM: classical ML vs small language models for phishing email detection
+Requires-Python: >=3.10
+Requires-Dist: numpy
+Requires-Dist: pandas
+Requires-Dist: pyarrow
+Requires-Dist: scikit-learn>=1.6
+Requires-Dist: scipy
+Requires-Dist: statsmodels
+Requires-Dist: xgboost
+Requires-Dist: datasketch
+Requires-Dist: langdetect
+Requires-Dist: joblib
+Provides-Extra: slm
+Requires-Dist: torch; extra == "slm"
+Requires-Dist: transformers>=4.40; extra == "slm"
+Requires-Dist: peft>=0.10; extra == "slm"
+Requires-Dist: accelerate; extra == "slm"
+Provides-Extra: explain
+Requires-Dist: shap; extra == "explain"
+Requires-Dist: lime; extra == "explain"
+Requires-Dist: nltk; extra == "explain"
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
